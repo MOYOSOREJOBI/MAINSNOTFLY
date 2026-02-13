@@ -1,0 +1,521 @@
+/* ═══════════════════════════════════════════════════════════════════════════════
+   MAINSNOTFLY — Global Styles
+   A digital fashion magazine experience
+   Created by Moyosore Joseph Jobi
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   CSS Custom Properties
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Page flip timing */
+  --flip-duration: 800ms;
+  --flip-easing: cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* Book dimensions (will be overridden by JS based on viewport) */
+  --book-width: min(90vw, 1200px);
+  --book-height: min(75vh, 700px);
+  
+  /* Perspective for 3D effects */
+  --perspective: 2500px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Base Styles
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  
+  body {
+    @apply bg-surface text-ink-900;
+    font-family: var(--font-sans);
+    /* Prevent overscroll/bounce on mobile */
+    overscroll-behavior: none;
+    /* Disable text selection for magazine feel */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  
+  /* Custom scrollbar for modals/panels */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    @apply bg-ink-200 rounded-full;
+  }
+  
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-ink-300;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Custom Cursor — Middle Finger Emoji 🖕
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer base {
+  /* We'll use a custom cursor with the emoji rendered as SVG for cross-browser support */
+  * {
+    cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><text y='24' font-size='24'>🖕</text></svg>") 16 0, auto;
+  }
+  
+  /* Clickable elements get a pointing version */
+  button, a, [role="button"], .clickable {
+    cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><text y='24' font-size='24'>🖕</text></svg>") 16 0, pointer;
+  }
+  
+  /* Grabbing state for page flip */
+  .grabbing, .grabbing * {
+    cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><text y='24' font-size='24'>✊</text></svg>") 16 16, grabbing !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Typography
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    @apply font-normal tracking-wide;
+  }
+  
+  .display-text {
+    font-family: var(--font-display);
+    @apply tracking-[0.25em] uppercase;
+  }
+  
+  .page-number {
+    font-family: var(--font-display);
+    @apply text-sm italic tracking-wide text-ink-300/50;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   The Book Component Styles
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  /* Book container with 3D perspective */
+  .book-container {
+    perspective: var(--perspective);
+    perspective-origin: 50% 50%;
+  }
+  
+  /* The book itself */
+  .book {
+    transform-style: preserve-3d;
+    /* Realistic book shadow on the surface */
+    filter: 
+      drop-shadow(0 25px 50px rgba(0, 0, 0, 0.3))
+      drop-shadow(0 10px 20px rgba(0, 0, 0, 0.15));
+  }
+  
+  /* Stacked pages effect - the visible page edges */
+  .book::before,
+  .book::after {
+    content: '';
+    position: absolute;
+    background: linear-gradient(to right,
+      theme('colors.paper.300') 0%,
+      theme('colors.paper.200') 2%,
+      theme('colors.paper.300') 4%,
+      theme('colors.paper.200') 6%,
+      theme('colors.paper.300') 8%,
+      theme('colors.paper.200') 100%
+    );
+    border-radius: 0 3px 3px 0;
+    pointer-events: none;
+  }
+  
+  .book::before {
+    top: 4px;
+    left: 50%;
+    right: 4px;
+    bottom: 4px;
+    transform: translateZ(-4px);
+  }
+  
+  .book::after {
+    top: 8px;
+    left: 50%;
+    right: 8px;
+    bottom: 8px;
+    transform: translateZ(-8px);
+    opacity: 0.7;
+  }
+  
+  /* Individual page */
+  .page {
+    @apply relative overflow-hidden;
+    background: theme('colors.paper.50');
+  }
+  
+  .page-left {
+    @apply rounded-l-page;
+    box-shadow: 
+      inset -40px 0 60px -30px rgba(0, 0, 0, 0.12),
+      inset -3px 0 8px -2px rgba(0, 0, 0, 0.08);
+  }
+  
+  .page-right {
+    @apply rounded-r-page;
+    box-shadow: 
+      inset 40px 0 60px -30px rgba(0, 0, 0, 0.12),
+      inset 3px 0 8px -2px rgba(0, 0, 0, 0.08);
+  }
+  
+  /* Paper texture overlay on pages */
+  .page::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    @apply paper-texture opacity-[0.025] pointer-events-none;
+    mix-blend-mode: multiply;
+  }
+  
+  /* The spine/binding */
+  .spine {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 30px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: theme('zIndex.spine');
+  }
+  
+  .spine::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right,
+      transparent 0%,
+      rgba(0, 0, 0, 0.06) 15%,
+      rgba(0, 0, 0, 0.14) 35%,
+      rgba(0, 0, 0, 0.22) 48%,
+      rgba(0, 0, 0, 0.25) 50%,
+      rgba(0, 0, 0, 0.22) 52%,
+      rgba(0, 0, 0, 0.14) 65%,
+      rgba(0, 0, 0, 0.06) 85%,
+      transparent 100%
+    );
+  }
+  
+  /* Center fold line */
+  .spine::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.2);
+    box-shadow: 
+      -1px 0 0 rgba(255, 255, 255, 0.3),
+      1px 0 0 rgba(255, 255, 255, 0.3);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Page Flip Animation
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  .flip-container {
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: 100%;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    z-index: theme('zIndex.flip');
+  }
+  
+  .flip-container.flip-forward {
+    left: 50%;
+    transform-origin: left center;
+  }
+  
+  .flip-container.flip-backward {
+    left: 0;
+    transform-origin: right center;
+  }
+  
+  .flip-page {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+    background: theme('colors.paper.50');
+  }
+  
+  .flip-front {
+    @apply rounded-r-page;
+  }
+  
+  .flip-back {
+    transform: rotateY(180deg);
+    @apply rounded-l-page;
+  }
+  
+  .flip-container.flip-backward .flip-front {
+    @apply rounded-l-page rounded-r-none;
+  }
+  
+  .flip-container.flip-backward .flip-back {
+    @apply rounded-r-page rounded-l-none;
+  }
+  
+  /* Shadow cast during flip */
+  .flip-shadow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 150px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.1s;
+    z-index: 25;
+  }
+  
+  .flip-shadow-right {
+    left: 50%;
+    background: linear-gradient(to right,
+      rgba(0, 0, 0, 0.25) 0%,
+      rgba(0, 0, 0, 0.1) 40%,
+      transparent 100%
+    );
+  }
+  
+  .flip-shadow-left {
+    right: 50%;
+    background: linear-gradient(to left,
+      rgba(0, 0, 0, 0.25) 0%,
+      rgba(0, 0, 0, 0.1) 40%,
+      transparent 100%
+    );
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Flip Zones (Clickable Areas)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  .flip-zone {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 30%;
+    z-index: theme('zIndex.flip-zone');
+    transition: background-color 0.3s ease;
+  }
+  
+  .flip-zone:active {
+    background-color: rgba(0, 0, 0, 0.03);
+  }
+  
+  .flip-zone-left {
+    left: 0;
+    @apply rounded-l-page;
+  }
+  
+  .flip-zone-right {
+    right: 0;
+    @apply rounded-r-page;
+  }
+  
+  /* Subtle arrow hints on hover */
+  .flip-zone::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 28px;
+    height: 28px;
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: opacity 0.3s;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+  }
+  
+  .flip-zone-left::after {
+    left: 24px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 19l-7-7 7-7'/%3E%3C/svg%3E");
+  }
+  
+  .flip-zone-right::after {
+    right: 24px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+  }
+  
+  .flip-zone:hover::after {
+    opacity: 0.5;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Loading States
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  .page-loading {
+    @apply absolute inset-0 flex items-center justify-center;
+    background: theme('colors.paper.200');
+  }
+  
+  .page-loading::after {
+    content: '';
+    width: 32px;
+    height: 32px;
+    border: 2px solid theme('colors.paper.400');
+    border-top-color: theme('colors.ink.400');
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  
+  .shimmer {
+    background: linear-gradient(90deg,
+      theme('colors.paper.200') 0%,
+      theme('colors.paper.100') 50%,
+      theme('colors.paper.200') 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2s linear infinite;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Grain Overlay (Cinematic texture)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  .grain-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.04;
+    z-index: 9998;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Rotate Screen Prompt (Portrait Mobile)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  .rotate-prompt {
+    @apply fixed inset-0 z-[99999] flex-col items-center justify-center bg-ink-900 text-paper-50 text-center p-10;
+    display: none;
+  }
+  
+  .rotate-prompt .phone-icon {
+    @apply w-16 border-[3px] border-paper-50 rounded-xl relative mb-10;
+    height: 100px;
+    animation: rotateDevice 2.5s ease-in-out infinite;
+  }
+  
+  .rotate-prompt .phone-icon::after {
+    content: '';
+    @apply absolute bottom-2 left-1/2 -translate-x-1/2 w-5 h-1 bg-paper-50 rounded-full;
+  }
+  
+  @keyframes rotateDevice {
+    0%, 30% { transform: rotate(0deg); }
+    50%, 80% { transform: rotate(90deg); }
+    100% { transform: rotate(0deg); }
+  }
+  
+  /* Show rotate prompt only on portrait mobile */
+  @media (max-width: 950px) and (orientation: portrait) {
+    .rotate-prompt {
+      display: flex;
+    }
+    .main-app {
+      display: none !important;
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Search & Shop Panel
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  .shop-panel {
+    @apply fixed inset-0 z-modal flex items-center justify-center p-5;
+  }
+  
+  .shop-backdrop {
+    @apply absolute inset-0 bg-ink-900/90 backdrop-blur-xl;
+  }
+  
+  .shop-content {
+    @apply relative w-full max-w-4xl max-h-[90vh] bg-paper-50 rounded-2xl overflow-hidden;
+    @apply flex flex-col md:flex-row;
+    @apply animate-scale-in;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Responsive Adjustments
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer utilities {
+  /* Landscape mobile (the signature experience) */
+  @media (max-width: 950px) and (orientation: landscape) {
+    .book-container {
+      padding: 50px 20px 45px;
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Utility Classes
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@layer utilities {
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+  
+  .backface-hidden {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}

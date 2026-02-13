@@ -1,0 +1,298 @@
+// MAINSNOTFLY Database Schema
+// This schema defines the complete data model for the fashion lookbook platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Authentication & Users
+// ═══════════════════════════════════════════════════════════════════════════════
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  username      String?   @unique
+  passwordHash  String?
+  image         String?
+  
+  // User's unique seed for deterministic page randomization
+  // This ensures each user sees the same images on the same pages consistently
+  pageSeed      Int       @default(dbgenerated("floor(random() * 2147483647)::int"))
+  
+  // User's current page position (persisted for "continue where you left off")
+  currentPage   Int       @default(220304)
+  
+  // Timestamps
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  accounts      Account[]
+  sessions      Session[]
+  favorites     Favorite[]
+  interactions  Interaction[]
+  preferences   UserPreference?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// User Preferences (for the recommendation algorithm)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+model UserPreference {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Style preferences (learned from interactions)
+  preferredCategories   Json     @default("[]")  // ["streetwear", "high-fashion", "vintage"]
+  preferredColors       Json     @default("[]")  // ["black", "earth-tones", "pastels"]
+  preferredBrands       Json     @default("[]")  // ["Supreme", "Balenciaga", "Vintage"]
+  preferredPriceRange   Json     @default("{}")  // { min: 0, max: 500 }
+  
+  // Explicit filters
+  excludeCategories     Json     @default("[]")
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Fashion Images (The Magazine Content)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+model Image {
+  id          String   @id @default(cuid())
+  
+  // Image data
+  url         String   // Original source URL
+  cdnUrl      String?  // Our CDN URL (after processing)
+  blurHash    String?  // BlurHash for loading placeholder
+  width       Int
+  height      Int
+  
+  // Source attribution (CRITICAL for legal compliance)
+  sourceType  ImageSource @default(USER_UPLOAD)
+  sourceName  String?     // "Unsplash", "Pexels", photographer name, brand name
+  sourceUrl   String?     // Link back to original source
+  photographer String?
+  license     String?     // License type: "Unsplash License", "CC BY", etc.
+  
+  // Fashion metadata
+  category    Category
+  subcategory String?
+  tags        String[]
+  
+  // Visual attributes (extracted via ML)
+  dominantColors Json?    // ["#1a1a1a", "#f5f5f5", "#8b4513"]
+  detectedItems  Json?    // [{type: "jacket", confidence: 0.95, bbox: [...]}]
+  styleLabels    String[] // ["minimalist", "streetwear", "oversized"]
+  
+  // Shopping data
+  shoppingLinks  ShoppingLink[]
+  
+  // Quality & moderation
+  qualityScore   Float?   @default(0)
+  isApproved     Boolean  @default(false)
+  isFlagged      Boolean  @default(false)
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  favorites   Favorite[]
+  interactions Interaction[]
+  pageAssignments PageAssignment[]
+
+  @@index([category])
+  @@index([tags])
+  @@index([qualityScore])
+}
+
+enum ImageSource {
+  UNSPLASH
+  PEXELS
+  WIKIMEDIA
+  BRAND_PARTNER
+  USER_UPLOAD
+  AFFILIATE
+}
+
+enum Category {
+  HIGH_FASHION
+  STREETWEAR
+  LUXURY
+  VINTAGE
+  TECHWEAR
+  BUSINESS_CASUAL
+  SPORTS_CASUAL
+  AFRICAN_NATIVE
+  ASIAN_CULTURAL
+  AVANT_GARDE
+  GENDERLESS
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Page Assignments (Which images appear on which pages for which users)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// This table caches the deterministic page->image mapping
+// Instead of computing on every request, we can pre-compute and store
+model PageAssignment {
+  id          String   @id @default(cuid())
+  
+  pageNumber  Int
+  seedGroup   Int      // Users are grouped by seed ranges for efficient caching
+  imageId     String
+  image       Image    @relation(fields: [imageId], references: [id])
+  
+  @@unique([pageNumber, seedGroup])
+  @@index([pageNumber])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Shopping Links (Connect images to purchasable items)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+model ShoppingLink {
+  id          String   @id @default(cuid())
+  imageId     String
+  image       Image    @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  
+  // Item details
+  itemType    String   // "jacket", "pants", "shoes", "accessory"
+  itemName    String?
+  brand       String?
+  
+  // Price tiers
+  priceTier   PriceTier
+  price       Float?
+  currency    String?  @default("USD")
+  
+  // Link data
+  retailer    String   // "Depop", "SSENSE", "Farfetch"
+  url         String
+  affiliateId String?  // For tracking/commission
+  
+  // Availability
+  isAvailable Boolean  @default(true)
+  lastChecked DateTime?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([imageId])
+  @@index([priceTier])
+  @@index([retailer])
+}
+
+enum PriceTier {
+  THRIFT      // $0-50
+  BUDGET      // $50-150
+  MID_RANGE   // $150-400
+  PREMIUM     // $400-1000
+  LUXURY      // $1000+
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// User Favorites (Saved Looks)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageId   String
+  image     Image    @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  
+  // Organization
+  collection String?  // User can organize into collections
+  notes      String?
+  
+  // Where they found it
+  pageNumber Int?
+  
+  createdAt DateTime @default(now())
+
+  @@unique([userId, imageId])
+  @@index([userId])
+  @@index([collection])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// User Interactions (For the recommendation algorithm)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+model Interaction {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageId   String
+  image     Image           @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  
+  type      InteractionType
+  
+  // Context
+  pageNumber Int?
+  dwellTime  Int?           // Milliseconds spent viewing
+  
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([imageId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+enum InteractionType {
+  VIEW              // Saw the image
+  LONG_VIEW         // Viewed for >3 seconds
+  FAVORITE          // Added to favorites
+  UNFAVORITE        // Removed from favorites
+  CLICK_SHOP        // Clicked a shopping link
+  SHARE             // Shared the image
+  SEARCH_SIMILAR    // Used visual search on this image
+}
